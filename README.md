@@ -13,7 +13,7 @@ Design doc: requirements, architecture, schema, workflows and phased plan are in
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 streamlit run app/streamlit_app.py                      # opens http://localhost:8501
-python -m pytest -q                                     # 60 tests
+python -m pytest -q                                     # 63 tests
 ```
 
 The database is created at `data/bdos.sqlite3` on first run.
@@ -76,6 +76,15 @@ tavily.com, then store the key:
 ```bash
 python -c "from bdos.adapters.secrets import set_secret; set_secret('TAVILY_API_KEY', 'tvly-...')"
 ```
+
+Never paste API keys into chat, email or the repository. Keep them in the OS keyring (above) or in
+a local `.env` file, which git ignores.
+
+**Free-tier guard:** every search is counted in the `api_usage` table. The app stops at 980 of
+Tavily's 1,000 monthly credits (a margin of 20) and refuses further searches that month unless you
+tick an explicit approval for that one search. The counter resets on the 1st (UTC). It only counts
+searches made by this app, so check Tavily's dashboard if you use the key elsewhere. Adjust with
+`BDOS_TAVILY_MONTHLY_CREDITS` and `BDOS_SEARCH_SAFETY_MARGIN`.
 
 Use it from **Research & evidence → Web search**: pick a suggested query, tick the useful results, and
 extract evidence. Tavily returns page text, so Claude can quote claims directly from it. LinkedIn is

@@ -59,6 +59,10 @@ class SearchProvider:
     name = "none"
     key_name: str | None = None
 
+    def credit_cost(self, **kwargs) -> int:
+        """Credits one search consumes against the provider's monthly allowance."""
+        return 1
+
     def configured(self) -> bool:
         return bool(self.key_name and get_secret(self.key_name))
 

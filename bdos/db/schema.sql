@@ -238,3 +238,16 @@ CREATE INDEX IF NOT EXISTS ix_evidence_entity ON evidence(entity_type, entity_id
 CREATE INDEX IF NOT EXISTS ix_outreach_status ON outreach(status);
 CREATE INDEX IF NOT EXISTS ix_followups_due ON followups(status, due_date);
 CREATE INDEX IF NOT EXISTS ix_audit_entity ON audit_log(entity_type, entity_id);
+
+-- Paid/free-tier API consumption, used to keep within free quotas.
+CREATE TABLE IF NOT EXISTS api_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider TEXT NOT NULL,
+    units INTEGER NOT NULL,
+    period TEXT NOT NULL,        -- YYYY-MM (UTC)
+    detail TEXT,
+    over_quota_approved INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_api_usage_period ON api_usage(provider, period);

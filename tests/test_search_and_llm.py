@@ -106,3 +106,44 @@ def test_llm_outreach_keeps_only_real_evidence_ids_and_runs_compliance(db, evide
                             "evidence_ids": [999]})
     r = outreach_personalization.run(db, exec_id, "linkedin_note")
     assert r["mode"] == "llm" and r["evidence_ids"] == [] and not r["compliance"]["ok"]
+
+
+def _fake_search(monkeypatch):
+    calls = []
+
+    def fake(self, query, limit=8, **k):
+        calls.append(query)
+        return [search.SearchResult("t", "https://example.com/r", "s")]
+    monkeypatch.setattr(search.TavilyProvider, "search", fake)
+    return calls
+
+
+def test_quota_blocks_before_calling_api(db, monkeypatch):
+    from bdos import config
+    from bdos.services import quota
+    monkeypatch.setitem(config.SEARCH_MONTHLY_FREE_CREDITS, "tavily", 23)
+    monkeypatch.setattr(config, "SEARCH_SAFETY_MARGIN", 20)   # effective limit 3
+    calls = _fake_search(monkeypatch)
+    for _ in range(3):
+        research.search(db, "q", provider="tavily")
+    with pytest.raises(quota.QuotaExceeded):
+        research.search(db, "q4", provider="tavily")
+    assert len(calls) == 3                                    # no API call when over quota
+    research.search(db, "q4", provider="tavily", approve_over_quota=True)
+    assert len(calls) == 4
+    s = quota.status(db, "tavily")
+    assert s["used"] == 4 and s["remaining"] == 0 and s["warn"]
+    assert db.scalar("SELECT over_quota_approved FROM api_usage ORDER BY id DESC LIMIT 1") == 1
+
+
+def test_quota_is_per_month(db, monkeypatch):
+    from datetime import datetime, timezone
+    from bdos.services import quota
+    db.insert("api_usage", {"provider": "tavily", "units": 999, "period": "2020-01"})
+    assert quota.used(db, "tavily") == 0
+    assert quota.used(db, "tavily", datetime(2020, 1, 15, tzinfo=timezone.utc)) == 999
+
+
+def test_default_free_limit_is_tavily_free_tier():
+    from bdos.services import quota
+    assert quota.limit_for("tavily") == 980

@@ -21,7 +21,7 @@ from bdos.adapters import search as search_adapter  # noqa: E402
 from bdos.adapters.sheets import to_csv  # noqa: E402
 from bdos.db.connection import Database, DuplicateError  # noqa: E402
 from bdos.services import followups as fu  # noqa: E402
-from bdos.services import importer, prospects, reports, research  # noqa: E402
+from bdos.services import importer, prospects, quota, reports, research  # noqa: E402
 from bdos.services import outreach as out  # noqa: E402
 from bdos.services import relationships as rel  # noqa: E402
 from bdos.services.scoring import rescore_all  # noqa: E402
@@ -229,11 +229,25 @@ def page_research():
         c1, c2 = st.columns(2)
         recent = c1.selectbox("Recency", ["any", "last month", "last year"])
         limit = c2.slider("Results", 3, 15, 8)
+        qs = quota.status(db, provider.name)
+        if qs["limit"] is not None:
+            st.progress(min(1.0, qs["used"] / qs["limit"]) if qs["limit"] else 1.0,
+                        text=f"{provider.name}: {qs['used']} of {qs['limit']} free credits used this month "
+                             f"(free tier {qs['free_total']}, safety margin {config.SEARCH_SAFETY_MARGIN})")
+            if qs["warn"]:
+                st.warning("You have used over 80% of this month's free search credits.")
+        over_ok = False
+        if qs["limit"] is not None and qs["remaining"] == 0:
+            st.error("Free search credits for this month are used up. Searching now may be billed by the provider.")
+            over_ok = st.checkbox("I approve going past the free tier for this one search", key="over_ok")
         if st.button("Search", disabled=not provider.configured()):
             days = {"any": None, "last month": 31, "last year": 365}[recent]
             try:
                 st.session_state["search_results"] = research.search(db, q, company_id=cid, limit=limit,
-                                                                     recent_days=days)
+                                                                     recent_days=days,
+                                                                     approve_over_quota=over_ok)
+            except quota.QuotaExceeded as e:
+                st.error(str(e))
             except Exception as e:
                 st.error(f"Search failed: {e}")
         results = st.session_state.get("search_results", [])
@@ -567,6 +581,12 @@ def page_settings():
         {"Integration": "Google Sheets", "Status": "Phase 5 (CSV export now)", "Secret": ""},
         {"Integration": "Database", "Status": f"SQLite at {db.path}", "Secret": ""},
     ]))
+    p = search_adapter.get_provider()
+    qs = quota.status(db, p.name)
+    if qs["limit"] is not None:
+        st.markdown(f"**Search usage this month ({p.name})**: {qs['used']} of {qs['limit']} credits "
+                    f"(free tier {qs['free_total']} minus a safety margin of {config.SEARCH_SAFETY_MARGIN}). "
+                    "Searches past this are refused unless you approve each one.")
     st.markdown("**Scoring weights** (edit in `bdos/config.py`)")
     st.json(config.WEIGHTS)
 

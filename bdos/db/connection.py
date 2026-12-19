@@ -19,7 +19,7 @@ SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 TABLES = {
     "companies", "executives", "evidence", "scores", "campaigns", "outreach",
     "approvals", "interactions", "followups", "meetings", "opportunities",
-    "proposals", "settings",
+    "proposals", "settings", "api_usage",
 }
 
 

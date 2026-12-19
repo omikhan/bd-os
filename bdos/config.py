@@ -60,3 +60,12 @@ ADVISOR_PROFILE = {
         "leadership roles in banking and the public sector"
     ),
 }
+
+# Free-tier quotas for search providers (credits per calendar month, UTC).
+# The app refuses to go past these unless you explicitly approve each search.
+SEARCH_MONTHLY_FREE_CREDITS = {
+    "tavily": int(os.environ.get("BDOS_TAVILY_MONTHLY_CREDITS", "1000")),
+    "brave": int(os.environ.get("BDOS_BRAVE_MONTHLY_QUERIES", "1000")),
+}
+SEARCH_SAFETY_MARGIN = int(os.environ.get("BDOS_SEARCH_SAFETY_MARGIN", "20"))
+SEARCH_WARN_AT_PCT = 80
