@@ -1,0 +1,6 @@
+streamlit>=1.40
+pandas>=2.0
+pytest>=8.0
+# Optional
+anthropic>=2.23     # Claude-powered skills
+keyring>=25.0       # store secrets in the OS keychain
